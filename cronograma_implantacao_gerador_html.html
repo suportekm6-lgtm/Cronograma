@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cronograma de Implantação</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f9;
+      margin: 0;
+      padding: 20px;
+      color: #333;
+    }
+
+    h1, h2 {
+      color: #1f2937;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+      background: white;
+      padding: 25px;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      font-weight: bold;
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    input, textarea, select, button {
+      width: 100%;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+
+    textarea {
+      min-height: 180px;
+      resize: vertical;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: #2563eb;
+      color: white;
+      font-weight: bold;
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+
+    th, td {
+      border: 1px solid #d1d5db;
+      padding: 10px;
+      text-align: left;
+    }
+
+    th {
+      background: #2563eb;
+      color: white;
+    }
+
+    tr:nth-child(even) {
+      background: #f9fafb;
+    }
+
+    .section {
+      margin-bottom: 25px;
+    }
+
+    .info-box {
+      background: #eff6ff;
+      border-left: 5px solid #2563eb;
+      padding: 15px;
+      border-radius: 8px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container" id="pdfContent">
+    <h1>Cronograma de Implantação</h1>
+
+    <div class="section">
+      <div class="grid">
+        <div>
+          <label>Cliente</label>
+          <input type="text" id="cliente" value="DONALEO CONFECÇÕES" />
+        </div>
+
+        <div>
+          <label>Consultor</label>
+          <input type="text" id="consultor" value="Vitor" />
+        </div>
+
+        <div>
+          <label>Data Inicial</label>
+          <input type="date" id="dataInicial" />
+        </div>
+
+        <div>
+          <label>Dias permitidos</label>
+          <select id="diasPermitidos" multiple>
+            <option value="1">Segunda</option>
+            <option value="2">Terça</option>
+            <option value="3" selected>Quarta</option>
+            <option value="4">Quinta</option>
+            <option value="5" selected>Sexta</option>
+            <option value="6">Sábado</option>
+          </select>
+        </div>
+
+        <div>
+          <label>Horário padrão</label>
+          <input type="time" id="horario" value="08:15" />
+        </div>
+
+        <div>
+          <label>Intervalo mínimo entre agendas (dias)</label>
+          <input type="number" id="intervalo" value="1" min="0" />
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <label>Telas / Módulos / Processos (1 por linha)</label>
+      <textarea id="modulos">Funcionalidade Geral do Comercial
+Fornecedores
+Representante
+Configurar Comissão
+Cliente
+Grupo / Subgrupo
+Produto Matéria Prima / Produto de Venda
+Ficha Técnica - Apresentação
+Orçamento / Layout Produto
+Pedido de Venda / Layout Produto
+Mostrar Impressão do Pedido
+Comunicação com Cliente - CRM</textarea>
+    </div>
+
+    <div class="section">
+      <button onclick="gerarCronograma()">Gerar Cronograma</button>
+    </div>
+
+    <div class="section">
+      <h2>Resultado</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Data Prevista</th>
+            <th>Horário</th>
+            <th>Telas / Módulos / Processos</th>
+          </tr>
+        </thead>
+        <tbody id="cronogramaBody"></tbody>
+      </table>
+    </div>
+
+    <div class="info-box">
+      <strong>Observação:</strong>
+      O cronograma é montado automaticamente respeitando os dias permitidos,
+      horário definido e o intervalo mínimo entre treinamentos.
+    </div>
+  </div>
+
+  <div class="container" style="margin-top: 20px;">
+    <button onclick="gerarPDF()">Gerar PDF</button>
+  </div>
+
+  <script>
+    function formatarData(data) {
+      const dia = String(data.getDate()).padStart(2, '0');
+      const mes = String(data.getMonth() + 1).padStart(2, '0');
+      const ano = data.getFullYear();
+      return `${dia}/${mes}/${ano}`;
+    }
+
+    function obterDiasSelecionados() {
+      return Array.from(document.getElementById('diasPermitidos').selectedOptions)
+        .map(option => parseInt(option.value));
+    }
+
+    function gerarCronograma() {
+      const tbody = document.getElementById('cronogramaBody');
+      tbody.innerHTML = '';
+
+      const modulos = document.getElementById('modulos').value
+        .split('\n')
+        .map(m => m.trim())
+        .filter(m => m !== '');
+
+      const horario = document.getElementById('horario').value;
+      const diasPermitidos = obterDiasSelecionados();
+      const intervalo = parseInt(document.getElementById('intervalo').value);
+
+      let dataAtual = new Date(document.getElementById('dataInicial').value + 'T00:00:00');
+
+      if (isNaN(dataAtual.getTime())) {
+        alert('Informe uma data inicial válida.');
+        return;
+      }
+
+      for (let i = 0; i < modulos.length; i++) {
+        while (!diasPermitidos.includes(dataAtual.getDay())) {
+          dataAtual.setDate(dataAtual.getDate() + 1);
+        }
+
+        const row = document.createElement('tr');
+
+        row.innerHTML = `
+          <td>${formatarData(dataAtual)}</td>
+          <td>${horario}</td>
+          <td>${modulos[i]}</td>
+        `;
+
+        tbody.appendChild(row);
+
+        dataAtual.setDate(dataAtual.getDate() + intervalo + 1);
+      }
+    }
+
+    async function gerarPDF() {
+      const { jsPDF } = window.jspdf;
+      const elemento = document.getElementById('pdfContent');
+
+      const canvas = await html2canvas(elemento, {
+        scale: 2
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+
+      const pdf = new jsPDF('p', 'mm', 'a4');
+
+      const larguraPDF = 210;
+      const alturaPDF = (canvas.height * larguraPDF) / canvas.width;
+
+      pdf.addImage(imgData, 'PNG', 0, 0, larguraPDF, alturaPDF);
+
+      pdf.save('cronograma-implantacao.pdf');
+    }
+
+    window.onload = () => {
+      const hoje = new Date();
+      hoje.setDate(hoje.getDate() + 1);
+      document.getElementById('dataInicial').value = hoje.toISOString().split('T')[0];
+    };
+  </script>
+</body>
+</html>
